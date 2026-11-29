@@ -44,16 +44,44 @@ type ToolDefinition = {
 };
 
 const menuItems: { name: Page; icon: string }[] = [
-  { name: "Dashboard", icon: "⌂" },
-  { name: "AI Chat", icon: "✧" },
-  { name: "Code Assistant", icon: "</>" },
-  { name: "Documents", icon: "▤" },
-  { name: "Image Generator", icon: "▧" },
-  { name: "AI Tools", icon: "✦" },
-  { name: "History", icon: "◷" },
-  { name: "Personal Workspace", icon: "▣" },
-  { name: "User Account", icon: "◉" },
+  { name: "Dashboard", icon: "grid" },
+  { name: "AI Chat", icon: "chat" },
+  { name: "Documents", icon: "documents" },
+  { name: "Image Generator", icon: "image" },
+  { name: "AI Tools", icon: "sparkles" },
 ];
+
+type ChatMode = "Default AI Chat" | "Code Assistant" | "Document Assistant" | "Image Generation";
+
+type BrowserSpeechRecognition = {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  onresult: ((event: SpeechRecognitionEvent) => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEvent) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
+
+type SpeechRecognitionWindow = Window & {
+  SpeechRecognition?: new () => BrowserSpeechRecognition;
+  webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+};
+
+function getSpeechRecognitionConstructor() {
+  if (typeof window === "undefined") return undefined;
+  const speechWindow = window as SpeechRecognitionWindow;
+  return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+}
+
+function isChatMode(value: string): value is ChatMode {
+  return value === "Default AI Chat" ||
+    value === "Code Assistant" ||
+    value === "Document Assistant" ||
+    value === "Image Generation";
+}
 
 const toolDefinitions: ToolDefinition[] = [
   {
@@ -188,7 +216,7 @@ const pageDescriptions: Record<Page, string> = {
   "Image Generator": "Prepare an image prompt and check provider availability.",
   "AI Tools": "Focused AI tools for writing, coding, analysis, and thinking.",
   History: "Reopen conversations and review saved code, documents, and generated images.",
-  Settings: "Manage your profile, model, theme, and workspace preferences.",
+  Settings: "Manage your profile, model, and workspace preferences.",
   "User Account": "Your SYNORA AI account and personal workspace.",
   "Personal Workspace": "Your saved code, notes, images, conversations, and workspace activity.",
   "Help & Support": "Guides, common questions, and troubleshooting.",
@@ -244,15 +272,54 @@ function PageHeader({ title, description }: { title: string; description: string
   );
 }
 
+function WorkspaceIcon({ name }: { name: string }) {
+  const paths: Record<string, string[]> = {
+    grid: ["M3.75 3.75h6.5v6.5h-6.5z", "M13.75 3.75h6.5v6.5h-6.5z", "M3.75 13.75h6.5v6.5h-6.5z", "M13.75 13.75h6.5v6.5h-6.5z"],
+    chat: ["M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 1 1 20 11.5Z"],
+    code: ["m8 8-4 4 4 4", "m16 8 4 4-4 4", "m14 5-4 14"],
+    documents: ["M6 3.75h8l4 4v12.5H6z", "M14 3.75v4h4", "M9 12h6", "M9 15.5h6"],
+    image: ["M4 4h16v16H4z", "m4 15 4-4 4 4 3-3 5 5", "M15.5 8.5h.01"],
+    sparkles: ["m12 3 1.5 5.5L19 10l-5.5 1.5L12 17l-1.5-5.5L5 10l5.5-1.5L12 3Z", "m19 15 .7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7L19 15Z"],
+    history: ["M3 12a9 9 0 1 0 2.64-6.36L3 8", "M3 3v5h5", "M12 7v5l3 2"],
+    workspace: ["M4 5.5h16v13H4z", "M8 5.5v-2h8v2", "M8 10h8", "M8 14h5"],
+    settings: ["M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z", "m19.4 15 .1.1-1.5 2.6-.2-.1a2 2 0 0 0-2 .1l-.2.1-.1 2.2h-3l-.1-2.2-.2-.1a2 2 0 0 0-2-.1l-.2.1-1.5-2.6.1-.1a2 2 0 0 0 0-2.2l-.1-.1 1.5-2.6.2.1a2 2 0 0 0 2-.1l.2-.1.1-2.2h3l.1 2.2.2.1a2 2 0 0 0 2 .1l.2-.1 1.5 2.6-.1.1a2 2 0 0 0 0 2.2Z"],
+    help: ["M9.1 9a3 3 0 1 1 5.6 1.5c-1.2 1.5-2.7 1.5-2.7 3.5", "M12 17.5h.01", "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"],
+    user: ["M20 21a8 8 0 0 0-16 0", "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"],
+    mic: ["M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z", "M19 11a7 7 0 0 1-14 0", "M12 18v4", "M8 22h8"],
+    box: ["M12 3 20 7.5v9L12 21l-8-4.5v-9L12 3Z", "m12 12 8-4.5", "M12 12v9", "m12 12-8-4.5"],
+    more: ["M5 12h.01", "M12 12h.01", "M19 12h.01"],
+    plus: ["M12 5v14", "M5 12h14"],
+    refresh: ["M20 7v5h-5", "M4 17v-5h5", "M5.6 9a7 7 0 0 1 11.6-2L20 12", "M4 12l2.8 5a7 7 0 0 0 11.6-2"],
+    trash: ["M4 7h16", "M10 11v6", "M14 11v6", "M5 7l1 14h12l1-14", "M9 7V4h6v3"],
+    collapse: ["m15 18-6-6 6-6", "m21 18-6-6 6-6"],
+    sun: ["M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z", "M12 2v2", "M12 20v2", "m4.93 4.93 1.42 1.42", "m17.65 17.65 1.42 1.42", "M2 12h2", "M20 12h2", "m4.93 19.07 1.42-1.42", "m17.65 6.35 1.42-1.42"],
+    moon: ["M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.6 8.6 0 1 0 11 11Z"],
+    bell: ["M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9", "M10 21h4"],
+    globe: ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z", "M2 12h20", "M12 2a15 15 0 0 1 0 20", "M12 2a15 15 0 0 0 0 20"],
+    paperclip: ["m21.4 11.6-8.5 8.5a5 5 0 0 1-7.1-7.1l9.2-9.2a3.3 3.3 0 0 1 4.7 4.7l-9.2 9.2a1.7 1.7 0 0 1-2.4-2.4l8.5-8.5"],
+    sliders: ["M4 7h9", "M17 7h3", "M4 17h3", "M11 17h9", "M13 4v6", "M7 14v6"],
+  };
+  return (
+    <svg className="workspace-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      {(paths[name] ?? []).map((path) => <path key={path} d={path} />)}
+    </svg>
+  );
+}
+
 function App() {
   const [currentUser, setCurrentUser] = useState<AccountUser>({
     id: "local-workspace",
     name: initialPreferences.profileName,
     email: initialPreferences.email,
   });
-  const [activePage, setActivePage] = useState<Page>("Dashboard");
-  const [darkMode, setDarkMode] = useState(true);
+  const [activePage, setActivePage] = useState<Page>("AI Chat");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia("(max-width: 760px)").matches);
+  const [chatMode, setChatMode] = useState<ChatMode>("Default AI Chat");
+  const [chatToolsOpen, setChatToolsOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [voiceListening, setVoiceListening] = useState(false);
   const [search, setSearch] = useState("");
   const [historySearch, setHistorySearch] = useState("");
   const [historyFrom, setHistoryFrom] = useState("");
@@ -276,7 +343,6 @@ function App() {
   const [chatInput, setChatInput] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
   const [chatError, setChatError] = useState("");
-  const [chatHistoryOpen, setChatHistoryOpen] = useState(false);
   const [modelsRefreshing, setModelsRefreshing] = useState(false);
   const [documents, setDocuments] = useState<WorkspaceDocument[]>([]);
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null);
@@ -334,13 +400,25 @@ function App() {
   const [snippetActionNotice, setSnippetActionNotice] = useState("");
   const [snippetActionError, setSnippetActionError] = useState("");
   const conversationEndRef = useRef<HTMLDivElement>(null);
+  const chatAttachmentInputRef = useRef<HTMLInputElement>(null);
+  const chatToolsRef = useRef<HTMLDivElement>(null);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+  const speechRecognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const sidebarExpanded = isMobile ? menuOpen : !sidebarCollapsed;
+  const sidebarVisible = isMobile ? menuOpen : true;
+
+  useEffect(() => {
+    const breakpoint = window.matchMedia("(max-width: 760px)");
+    const updateViewport = () => setIsMobile(breakpoint.matches);
+    breakpoint.addEventListener("change", updateViewport);
+    return () => breakpoint.removeEventListener("change", updateViewport);
+  }, []);
 
   useEffect(() => {
     void api
       .settings()
       .then((saved) => {
-        setPreferences({ ...initialPreferences, ...saved });
-        setDarkMode(saved.theme === "dark");
+        setPreferences({ ...initialPreferences, ...saved, theme: "dark" });
       })
       .catch((error: Error) => setBackendError(error.message));
     void api
@@ -389,10 +467,44 @@ function App() {
     });
   }, [activePage, chatBusy, messages]);
 
+  useEffect(() => {
+    if (!chatToolsOpen && !profileMenuOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !chatToolsRef.current?.contains(event.target) &&
+        !profileMenuRef.current?.contains(event.target)
+      ) {
+        setChatToolsOpen(false);
+        setProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
+  }, [chatToolsOpen, profileMenuOpen]);
+
+  useEffect(() => () => {
+    speechRecognitionRef.current?.abort();
+  }, []);
+
+  const toggleNavigation = () => {
+    if (isMobile) {
+      setMenuOpen((open) => !open);
+    } else {
+      setSidebarCollapsed((collapsed) => !collapsed);
+    }
+  };
+
   const selectPage = (page: Page) => {
     setActivePage(page);
     setMenuOpen(false);
-    setChatHistoryOpen(false);
+    setChatToolsOpen(false);
+    setProfileMenuOpen(false);
+    if (page !== "AI Chat") {
+      speechRecognitionRef.current?.stop();
+      setVoiceListening(false);
+    }
+    if (page === "AI Chat") setChatMode("Default AI Chat");
     setBackendError("");
     setWorkspaceNotice("");
     setWorkspaceError("");
@@ -400,9 +512,78 @@ function App() {
     setSnippetActionError("");
   };
 
+  const changeChatMode = (mode: ChatMode) => {
+    setChatMode(mode);
+    if (mode === "Default AI Chat") {
+      selectPage("AI Chat");
+    } else if (mode === "Code Assistant") {
+      setCodeAction("Generate code");
+      selectPage("Code Assistant");
+    } else if (mode === "Document Assistant") {
+      selectPage("Documents");
+    } else {
+      selectPage("Image Generator");
+    }
+  };
+
+  const openTool = (toolName: string) => {
+    setActiveTool(toolName);
+    selectPage("AI Tools");
+  };
+
+  const toggleVoiceInput = () => {
+    if (voiceListening) {
+      speechRecognitionRef.current?.stop();
+      return;
+    }
+
+    const SpeechRecognition = getSpeechRecognitionConstructor();
+    if (!SpeechRecognition) {
+      setChatError("Voice input is not supported in this browser.");
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = navigator.language;
+    recognition.interimResults = false;
+    recognition.continuous = false;
+    recognition.onresult = (event) => {
+      const transcript = Array.from(
+        { length: event.results.length - event.resultIndex },
+        (_, index) => event.results[index + event.resultIndex][0].transcript,
+      ).join(" ").trim();
+      if (transcript) {
+        setChatInput((current) => `${current}${current.trim() ? " " : ""}${transcript}`);
+        setChatError("");
+      }
+    };
+    recognition.onerror = (event) => {
+      setVoiceListening(false);
+      setChatError(event.error === "not-allowed"
+        ? "Microphone permission was denied."
+        : `Voice input failed: ${event.error}.`);
+    };
+    recognition.onend = () => {
+      setVoiceListening(false);
+      speechRecognitionRef.current = null;
+    };
+
+    speechRecognitionRef.current = recognition;
+    setChatError("");
+    setVoiceListening(true);
+    try {
+      recognition.start();
+    } catch (error) {
+      speechRecognitionRef.current = null;
+      setVoiceListening(false);
+      setChatError(error instanceof Error ? `Could not start voice input: ${error.message}` : "Could not start voice input.");
+    }
+  };
+
   const activeModel = models.includes(preferences.model)
     ? preferences.model
     : models[0] || "";
+  const voiceInputSupported = Boolean(getSpeechRecognitionConstructor());
 
   const changeModel = async (model: string) => {
     if (!models.includes(model)) return;
@@ -447,6 +628,7 @@ function App() {
     setChatError("");
     setMessages([]);
     setActiveChatId(null);
+    setChatMode("Default AI Chat");
     selectPage("AI Chat");
   };
 
@@ -742,7 +924,7 @@ function App() {
       await api.saveSettings({
         ...preferences,
         model: activeModel || preferences.model,
-        theme: darkMode ? "dark" : "light",
+        theme: "dark",
       });
       setCurrentUser((user) =>
         user ? { ...user, name: preferences.profileName.trim(), email: preferences.email.trim() } : user,
@@ -752,20 +934,6 @@ function App() {
       setSettingsError(error instanceof Error ? error.message : "Could not save your settings.");
     } finally {
       setSettingsBusy(false);
-    }
-  };
-
-  const toggleTheme = async () => {
-    const next = !darkMode;
-    setDarkMode(next);
-    setPreferences((previous) => ({ ...previous, theme: next ? "dark" : "light" }));
-    try {
-      await api.saveSettings({ theme: next ? "dark" : "light" });
-      setBackendError("");
-    } catch (error) {
-      setDarkMode(!next);
-      setPreferences((previous) => ({ ...previous, theme: !next ? "dark" : "light" }));
-      setBackendError(error instanceof Error ? error.message : "Could not save your theme preference.");
     }
   };
 
@@ -1132,12 +1300,10 @@ function App() {
   const renderChat = () => (
     <section className="workspace-page chat-page">
       <header className="chat-header">
-        <button className="chat-mobile-menu" type="button" onClick={() => setMenuOpen((open) => !open)} aria-label="Toggle menu">☰</button>
-        <div className="chat-header-title">
-          <h1>AI Chat</h1>
-          <p>Chat with your local AI model (Ollama)</p>
-        </div>
         <div className="chat-header-actions">
+          <button className="chat-header-action new-chat-action chat-new-chat-compact" type="button" onClick={() => void beginNewChat()} aria-label="Start a new chat" title="New chat">
+            <WorkspaceIcon name="plus" />
+          </button>
           <label className="chat-model-picker">
             <span className={`chat-model-indicator ${connection?.connected ? "connected" : ""}`} />
             <select aria-label="Select Ollama model" value={activeModel} onChange={(event) => void changeModel(event.target.value)} disabled={models.length === 0}>
@@ -1145,18 +1311,53 @@ function App() {
             </select>
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 7.5 5 5 5-5" /></svg>
           </label>
-          <button className="chat-header-icon" type="button" onClick={() => void refreshModels()} disabled={modelsRefreshing} aria-label="Refresh Ollama models" title="Refresh Ollama models">
-            <svg className={modelsRefreshing ? "spinning" : ""} viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5" /><path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2" /></svg>
-          </button>
-          <button className={`chat-header-icon ${chatHistoryOpen ? "active" : ""}`} type="button" onClick={() => setChatHistoryOpen((open) => !open)} aria-label="Show recent conversations" title="Recent conversations">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 5.5h14v14H5zM8 3v5M16 3v5M8 10h8M8 14h5" /></svg>
-          </button>
-          <button className="chat-header-icon" type="button" onClick={() => void beginNewChat()} aria-label="New conversation" title="New conversation">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-          </button>
-          <button className="chat-header-icon danger" type="button" onClick={() => void clearCurrentChat()} aria-label="Clear chat" title="Clear chat">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-.8 13H6.8L6 7m4 4v5m4-5v5" /></svg>
-          </button>
+          <div
+            className="chat-profile-menu"
+            ref={profileMenuRef}
+          >
+            <button
+              className="chat-profile-toggle"
+              type="button"
+              onClick={() => {
+                setChatToolsOpen(false);
+                setProfileMenuOpen((open) => !open);
+              }}
+              aria-label="Open profile menu"
+              aria-haspopup="menu"
+              aria-expanded={profileMenuOpen}
+              title="User profile"
+            >
+              {preferences.avatar ? <img src={preferences.avatar} alt="" /> : <span>{initials(preferences.profileName)}</span>}
+            </button>
+            {profileMenuOpen && <div className="chat-quick-popover chat-profile-dropdown" role="menu">
+              <button role="menuitem" type="button" onClick={() => void beginNewChat()}>
+                <WorkspaceIcon name="plus" />New Chat
+              </button>
+              <button role="menuitem" type="button" disabled={modelsRefreshing} onClick={() => void refreshModels()}>
+                <WorkspaceIcon name="refresh" />{modelsRefreshing ? "Refreshing models…" : "Refresh Ollama models"}
+              </button>
+              {(messages.length > 0 || activeChatId) && (
+                <button role="menuitem" type="button" onClick={() => { setProfileMenuOpen(false); void clearCurrentChat(); }}>
+                  <WorkspaceIcon name="trash" />Clear current chat
+                </button>
+              )}
+              <button role="menuitem" type="button" onClick={() => selectPage("History")}>
+                <WorkspaceIcon name="history" />History
+              </button>
+              <button role="menuitem" type="button" onClick={() => selectPage("Personal Workspace")}>
+                <WorkspaceIcon name="workspace" />Personal Assistants
+              </button>
+              <button role="menuitem" type="button" onClick={() => selectPage("Settings")}>
+                <WorkspaceIcon name="settings" />Settings
+              </button>
+              <button role="menuitem" type="button" onClick={() => selectPage("Help & Support")}>
+                <WorkspaceIcon name="help" />Help &amp; Support
+              </button>
+              <button role="menuitem" type="button" onClick={() => selectPage("User Account")}>
+                <WorkspaceIcon name="user" />User Account
+              </button>
+            </div>}
+          </div>
         </div>
       </header>
       {connection?.connected && models.length === 0 && (
@@ -1166,41 +1367,14 @@ function App() {
         <div className="notice warning">Ollama is not connected. Start Ollama at {connection.url} to chat.</div>
       )}
       <div className="chat-layout">
-        {chatHistoryOpen && <button className="chat-history-backdrop" type="button" onClick={() => setChatHistoryOpen(false)} aria-label="Close conversation history" />}
-        {chatHistoryOpen && (
-          <aside className="chat-history-panel" aria-label="Recent conversations">
-            <div className="chat-history-heading"><h2>Recent conversations</h2><button className="chat-history-close" type="button" onClick={() => setChatHistoryOpen(false)} aria-label="Close conversation history">×</button></div>
-            {chats.length === 0 ? (
-              <p className="muted-copy">Your saved conversations will appear here.</p>
-            ) : (
-              <div className="chat-history-list">
-                {chats.slice(0, 8).map((chat) => (
-                  <button
-                    className={`chat-history-item ${activeChatId === chat.id ? "selected" : ""}`}
-                    key={chat.id}
-                    onClick={() => void openChat(chat.id)}
-                  >
-                    <span>{chat.title}</span>
-                    <small>{chat.messageCount} messages</small>
-                  </button>
-                ))}
-              </div>
-            )}
-            <button className="text-link history-link" onClick={() => selectPage("History")}>Open full history →</button>
-          </aside>
-        )}
         <div className="conversation-panel">
-          <div className="conversation-messages" aria-live="polite">
+          <div className={`conversation-messages${messages.length === 0 ? " empty" : ""}`} aria-live="polite">
             {messages.length === 0 && (
               <div className="chat-empty-state">
-                <div className="placeholder-icon">✧</div>
-                <h2>What can I help you with?</h2>
-                <p>Ask a question, brainstorm ideas, or get help with a task.</p>
-                <div className="suggestion-row">
-                  {["Explain a complex topic simply", "Help me brainstorm project ideas", "Draft a professional email"].map((suggestion) => (
-                    <button className="suggestion-chip" key={suggestion} onClick={() => setChatInput(suggestion)}>{suggestion}</button>
-                  ))}
-                </div>
+                <img className="chat-welcome-logo" src="/synora-logo.png" alt="SYNORA AI" />
+                <div className="chat-welcome-brand"><span>SYNORA</span> <strong>AI</strong></div>
+                <p>Your Intelligent AI Workspace</p>
+                <h2>How can I <span>help you</span> today?</h2>
               </div>
             )}
             {messages.map((message, index) => (
@@ -1221,9 +1395,17 @@ function App() {
           </div>
           <form className="chat-composer" onSubmit={(event) => void sendMessage(event)}>
             <div className="chat-input-shell">
-              <span className="chat-microphone-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none"><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3m-4 0h8" /></svg>
-              </span>
+              <button
+                className={`chat-microphone-button${voiceListening ? " listening" : ""}`}
+                type="button"
+                onClick={toggleVoiceInput}
+                disabled={!voiceInputSupported || chatBusy}
+                aria-label={voiceListening ? "Stop voice input" : "Start voice input"}
+                aria-pressed={voiceListening}
+                title={voiceInputSupported ? (voiceListening ? "Stop voice input" : "Start voice input") : "Voice input is not supported in this browser"}
+              >
+                <WorkspaceIcon name="mic" />
+              </button>
               <textarea
                 value={chatInput}
                 onChange={(event) => setChatInput(event.target.value)}
@@ -1231,12 +1413,69 @@ function App() {
                 placeholder="Type your message..."
                 aria-label="Message SYNORA AI"
                 disabled={chatBusy}
-                rows={1}
+                rows={2}
               />
+              <button className="chat-inline-attachment" type="button" onClick={() => chatAttachmentInputRef.current?.click()} disabled={uploading} aria-label="Upload a file" title="Upload a file">
+                <WorkspaceIcon name="paperclip" />
+              </button>
               <button className="chat-send-button" type="submit" disabled={chatBusy || !chatInput.trim() || !activeModel} aria-label={chatBusy ? "Sending message" : "Send message"} title={chatBusy ? "Sending message" : "Send message"}>
                 {chatBusy ? <span className="chat-send-spinner" /> : <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m21 3-7.4 18-3.1-7.5L3 10.4 21 3Z" /><path d="M10.5 13.5 15 9" /></svg>}
               </button>
             </div>
+            <div className="chat-composer-footer">
+              <input ref={chatAttachmentInputRef} className="chat-attachment-input" type="file" accept=".pdf,.docx,.txt,.md,.csv" disabled={uploading} onChange={(event) => void uploadDocument(event)} />
+              <div className="chat-composer-tools">
+                <button className="chat-composer-tool" type="button" disabled={uploading} onClick={() => chatAttachmentInputRef.current?.click()} aria-label={uploading ? "Uploading file" : "Upload files"} title={uploading ? "Uploading file" : "Upload files"}>
+                  <WorkspaceIcon name="paperclip" /><span>{uploading ? "Uploading…" : "Upload Files"}</span>
+                </button>
+                <button className="chat-composer-tool" type="button" onClick={() => selectPage("Code Assistant")} aria-label="Open Code Assistant" title="Open Code Assistant">
+                  <WorkspaceIcon name="code" /><span>Code Assistant</span>
+                </button>
+                <div className="chat-tools-menu" ref={chatToolsRef}>
+                  <button
+                    className={`chat-composer-tool ${chatToolsOpen ? "active" : ""}`}
+                    type="button"
+                    aria-label="Open AI Tools menu"
+                    title="Open AI Tools"
+                    aria-haspopup="menu"
+                    aria-expanded={chatToolsOpen}
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      setChatToolsOpen((open) => !open);
+                    }}
+                  >
+                    <WorkspaceIcon name="box" /><span>AI Tools</span>
+                  </button>
+                  {chatToolsOpen && <div className="chat-quick-popover chat-tools-popover">
+                    <label className="tools-mode-picker">
+                      <span>Assistant mode</span>
+                      <select aria-label="Choose assistant mode" value={chatMode} onChange={(event) => {
+                        const mode = event.target.value;
+                        if (isChatMode(mode)) changeChatMode(mode);
+                      }}>
+                        {(["Default AI Chat", "Code Assistant", "Document Assistant", "Image Generation"] as const).map((mode) => (
+                          <option key={mode}>{mode}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <div className="chat-tool-shortcuts" role="menu">
+                      {toolDefinitions.map((tool) => (
+                        <button key={tool.name} type="button" role="menuitem" onClick={() => openTool(tool.name)}>
+                          <span>{tool.icon}</span>{tool.name}
+                        </button>
+                      ))}
+                    </div>
+                    <button type="button" onClick={() => selectPage("AI Tools")}>Explore all AI Tools</button>
+                  </div>}
+                </div>
+                <button className="chat-composer-tool" type="button" onClick={() => selectPage("Documents")} aria-label="Open Documents" title="Open Documents">
+                  <WorkspaceIcon name="documents" /><span>Documents</span>
+                </button>
+              </div>
+            </div>
+            {uploading && <p className="chat-upload-status" role="status">Uploading document to your workspace…</p>}
+            {documentNotice && <p className="chat-upload-status" role="status">{documentNotice} Open Documents to ask questions about it.</p>}
+            {documentError && <p className="inline-error" role="alert">{documentError}</p>}
           </form>
         </div>
       </div>
@@ -1272,7 +1511,7 @@ function App() {
               <CodeEditor
                 value={sourceCode}
                 language={codeLanguage}
-                darkMode={darkMode}
+                darkMode
                 onChange={setSourceCode}
               />
             </Suspense>
@@ -1697,7 +1936,7 @@ function App() {
           <div className="settings-section-heading"><div><h2>Workspace preferences</h2><p>Choose how SYNORA AI works for you.</p></div></div>
           <div className="form-grid two-col">
             <label className="field-label">AI model<select value={activeModel} onChange={(event) => void changeModel(event.target.value)} disabled={models.length === 0}>{models.length === 0 ? <option value="">No installed models</option> : models.map((model) => <option key={model} value={model}>{model}</option>)}</select><small>Only models returned by your Ollama server are selectable.</small></label>
-            <div className="field-label">Appearance<div className="theme-setting"><span>{darkMode ? "Dark theme" : "Light theme"}</span><button className="theme-toggle" type="button" onClick={() => void toggleTheme()}>{darkMode ? "☀ Light" : "☾ Dark"}</button></div><label className="accent-setting">Accent color<select value={preferences.accentColor} onChange={(event) => { if (event.target.value === "turquoise" || event.target.value === "copper") void changeAccentColor(event.target.value); }}><option value="turquoise">Turquoise</option><option value="copper">Copper orange</option></select></label></div>
+            <div className="field-label">Appearance<div className="theme-setting"><span>Dark mode only</span><span className="status-pill">Always on</span></div><label className="accent-setting">Accent color<select value={preferences.accentColor} onChange={(event) => { if (event.target.value === "turquoise" || event.target.value === "copper") void changeAccentColor(event.target.value); }}><option value="turquoise">Turquoise</option><option value="copper">Copper orange</option></select></label></div>
             <label className="notification-setting"><input type="checkbox" checked={preferences.notificationsEnabled} onChange={(event) => setPreferences((previous) => ({ ...previous, notificationsEnabled: event.target.checked }))} /><span><strong>Product notifications</strong><small>Allow workspace status and update notifications.</small></span></label>
             <div className="field-label">Privacy mode<div className="theme-setting"><span>Local workspace</span><span className="status-pill">Backend + Ollama</span></div><small>Image generation and support email use configured external services.</small></div>
           </div>
@@ -1768,41 +2007,40 @@ function App() {
 
   const activeTitle = activePage;
   return (
-    <div className={`app workspace-enter${darkMode ? " dark" : ""}${activePage === "AI Chat" ? " chat-active" : ""}`} data-accent={preferences.accentColor}>
-      {menuOpen && <button className="mobile-overlay" aria-label="Close menu" onClick={() => setMenuOpen(false)} />}
-      <aside className={menuOpen ? "sidebar open" : "sidebar"}>
-        <button className="brand brand-home" type="button" onClick={() => selectPage("Dashboard")} aria-label="Go to dashboard">
-          <img className="brand-symbol" src="/synora-logo.png" alt="" />
-          <div><h2 className="logo">SYNORA AI</h2><p>Your Intelligent AI Workspace</p></div>
-        </button>
-        <p className="menu-label">WORKSPACE</p>
+    <div className={`app workspace-enter dark${activePage === "AI Chat" ? " chat-active" : ""}${sidebarCollapsed ? " sidebar-collapsed" : ""}`} data-accent={preferences.accentColor}>
+      {activePage !== "AI Chat" && isMobile && menuOpen && <button className="mobile-overlay workspace-drawer-backdrop" aria-label="Close menu" onClick={() => setMenuOpen(false)} />}
+      {activePage !== "AI Chat" && <aside className={menuOpen ? "sidebar open" : "sidebar"} aria-hidden={!sidebarVisible} inert={!sidebarVisible}>
+        <div className="sidebar-brand-header">
+          <button
+            className="brand brand-home sidebar-brand-toggle"
+            type="button"
+            onClick={toggleNavigation}
+            aria-label={sidebarExpanded ? "Collapse navigation" : "Open navigation"}
+            title={sidebarExpanded ? "Collapse navigation" : "Open navigation"}
+          >
+            <img className="brand-symbol" src="/synora-logo.png" alt="" />
+          </button>
+        </div>
         <nav className="navigation">
           {menuItems.map((item) => (
             <button key={item.name} className={activePage === item.name ? "nav-item active" : "nav-item"} onClick={() => selectPage(item.name)}>
-              <span className="nav-icon">{item.icon}</span><span>{item.name}</span>
+              <span className="nav-icon"><WorkspaceIcon name={item.icon} /></span><span>{item.name}</span>
             </button>
           ))}
         </nav>
-        <div className="sidebar-footer">
-          <button className={activePage === "Settings" ? "nav-item active" : "nav-item"} onClick={() => selectPage("Settings")}><span className="nav-icon">⚙</span><span>Settings</span></button>
-          <button className={activePage === "Help & Support" ? "nav-item active" : "nav-item"} onClick={() => selectPage("Help & Support")}><span className="nav-icon">?</span><span>Help & Support</span></button>
-          <button className="user-profile user-profile-button" onClick={() => selectPage("Settings")} aria-label="Open profile and workspace settings">
-            {preferences.avatar ? <img className="user-avatar avatar-image" src={preferences.avatar} alt="" /> : <div className="user-avatar">{initials(preferences.profileName)}</div>}
-            <span><strong>{preferences.profileName || "SYNORA AI User"}</strong><small>{preferences.email || "Personal Workspace"}</small></span>
-          </button>
-        </div>
-      </aside>
+      </aside>}
       <main className="main-content">
         <header className="topbar">
           <div className="topbar-left">
-            <button className="mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu">☰</button>
+            <button className={`workspace-logo-toggle ${sidebarExpanded ? "active" : ""}`} type="button" onClick={toggleNavigation} aria-label={sidebarExpanded ? "Collapse navigation" : "Open navigation"} title={sidebarExpanded ? "Collapse navigation" : "Open navigation"}>
+              <img src="/synora-logo.png" alt="" />
+            </button>
             <div className="breadcrumb"><span>Workspace</span><b>/</b><strong>{activeTitle}</strong></div>
           </div>
           <div className="topbar-actions">
             <div className="search-box"><span>⌕</span><input type="search" placeholder="Search AI tools…" aria-label="Search AI tools" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && search.trim()) selectPage("AI Tools"); }} /></div>
             <button className="notification-button" title="Recent activity" aria-label="Open recent activity" onClick={() => selectPage("History")}>◷</button>
             <span className={`top-connection ${connection?.connected ? "online" : "offline"}`} title={connection?.connected ? "Ollama connected" : connection ? "Ollama disconnected" : "Checking Ollama"}><i />{connection ? (connection.connected ? "Ollama online" : "Ollama offline") : "Checking Ollama"}</span>
-            <button className="theme-toggle" onClick={() => void toggleTheme()}>{darkMode ? "☀ Light" : "☾ Dark"}</button>
             <button className="top-profile-button" onClick={() => selectPage("User Account")} aria-label="Open user account">
               {preferences.avatar ? <img className="top-avatar avatar-image" src={preferences.avatar} alt="" /> : <span className="top-avatar">{initials(preferences.profileName)}</span>}
             </button>
